@@ -3,7 +3,7 @@
 # Called by the top-level build.sh. Writes artifacts to /build/output.
 set -euo pipefail
 
-VERSION="0.12.7"
+VERSION="0.13.0"
 NAME="nvim"
 SOURCE_URL="https://github.com/neovim/neovim/archive/refs/tags/v${VERSION}.tar.gz"
 
