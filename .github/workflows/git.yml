@@ -2,7 +2,7 @@ name: Build git
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/git/**'
       - 'build.sh'

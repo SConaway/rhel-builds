@@ -2,7 +2,7 @@ name: Build rio
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/rio/**'
       - 'build.sh'

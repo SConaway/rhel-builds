@@ -2,7 +2,7 @@ name: Build nvim
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/nvim/**'
       - 'build.sh'

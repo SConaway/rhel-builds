@@ -50,7 +50,7 @@ Binaries built on AlmaLinux 8 (glibc 2.28) are forwards-compatible with AlmaLinu
 ## GitHub Actions / Releases
 
 Each workflow:
-- Triggers on branch pushes that touch `packages/<name>/`, `build.sh`, or the workflow file itself, and on `<name>-v*` tags. **Both `branches: ['**']` and `tags` must be present under `push`** — omitting `branches` causes GitHub Actions to silently ignore branch pushes when a `tags` filter is present.
+- Triggers on pushes to `main` that touch `packages/<name>/`, `build.sh`, or the workflow file itself, on `<name>-v*` tags, and on `pull_request` with the same paths. **Both `branches: [main]` and `tags` must be present under `push`** — omitting `branches` causes GitHub Actions to silently ignore branch pushes when a `tags` filter is present. Do not use `branches: ['**']`: a push that creates a new branch (every `bump/<name>` PR, since `check-updates.sh` recreates the branch) ignores the `paths` filter and runs every package's workflow. Non-main branches get CI through the `pull_request` trigger instead, so a branch with no PR gets no CI.
 - Builds rhel8 only (AlmaLinux 8 binaries run on both RHEL8 and RHEL9 due to glibc forwards-compatibility)
 - After a successful build on `main` or on a `<name>-v*` tag, the `release` job runs `scripts/release.sh`, which creates a GitHub release with the tarball + sha256 unless one already exists for that tag. On `main` the version comes from `VERSION=` in the package's `build.sh`, and the release creates the tag. Changing how a package is built without changing `VERSION` does not replace an existing release
 - Only add an rhel9 build job if the rhel8 binary is confirmed not to work on RHEL9 (see portability note above)

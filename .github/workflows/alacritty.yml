@@ -2,7 +2,7 @@ name: Build alacritty
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/alacritty/**'
       - 'build.sh'

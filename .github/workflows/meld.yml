@@ -2,7 +2,7 @@ name: Build meld
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/meld/**'
       - 'build.sh'

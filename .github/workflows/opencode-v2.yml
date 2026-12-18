@@ -2,7 +2,7 @@ name: Build opencode-v2
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/opencode-v2/**'
       - 'build.sh'

@@ -2,7 +2,7 @@ name: Build htop
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/htop/**'
       - 'build.sh'

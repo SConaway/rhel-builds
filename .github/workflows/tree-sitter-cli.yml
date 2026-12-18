@@ -2,7 +2,7 @@ name: Build tree-sitter-cli
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/tree-sitter-cli/**'
       - 'build.sh'

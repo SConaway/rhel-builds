@@ -2,7 +2,7 @@ name: Build tmux
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/tmux/**'
       - 'build.sh'

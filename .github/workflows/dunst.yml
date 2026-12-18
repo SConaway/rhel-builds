@@ -2,7 +2,7 @@ name: Build dunst
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'packages/dunst/**'
       - 'build.sh'
