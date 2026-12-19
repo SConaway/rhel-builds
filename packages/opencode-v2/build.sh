@@ -7,6 +7,8 @@ VERSION="2.6.4"
 BUN_VERSION="1.4.4"
 NAME="opencode-v2"
 SOURCE_URL="https://github.com/anomalyco/opencode/archive/refs/tags/v${VERSION}.tar.gz"
+PWSH_VERSION="7.4.6"
+PWSH_URL="https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/powershell-${PWSH_VERSION}-linux-x64.tar.gz"
 BUN_URL="https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64-baseline.zip"
 
 DISTRO_ID=$(. /etc/os-release && echo "${ID}")
@@ -17,7 +19,7 @@ ARCH=$(uname -m)
 ARTIFACT_NAME="${NAME}-${VERSION}-${PLATFORM}-${ARCH}"
 
 echo "==> Installing build dependencies"
-dnf install -y --allowerasing curl tar unzip ca-certificates git python38 make gcc-toolset-12-gcc gcc-toolset-12-gcc-c++
+dnf install -y --allowerasing curl tar unzip ca-certificates git python38 make gcc gcc-c++ cmake libicu gcc-toolset-12-gcc gcc-toolset-12-gcc-c++
 
 echo "==> Installing bun v${BUN_VERSION} (baseline)"
 mkdir -p /build/bun
@@ -39,6 +41,30 @@ echo "==> Patching updater.ts: always skip update checks"
 UPDATER="${SRC}/packages/cli/src/services/updater.ts"
 sed -i 's/if (OPENCODE_LOCAL || \["1", "true"\]\.includes(process\.env\.OPENCODE_DISABLE_AUTOUPDATE?\.toLowerCase() ?? ""))/if (true)/' "${UPDATER}"
 grep -n "if (true) {" "${UPDATER}" || { echo "ERROR: updater patch did not apply" >&2; exit 1; }
+
+echo "==> Installing PowerShell v${PWSH_VERSION} (drives the Rune Web build)"
+mkdir -p /build/pwsh
+curl -fL "${PWSH_URL}" -o /build/pwsh/pwsh.tar.gz
+tar -xzf /build/pwsh/pwsh.tar.gz -C /build/pwsh
+chmod +x /build/pwsh/pwsh
+export PATH="/build/pwsh:${PATH}"
+
+echo "==> Installing Rust toolchain (pinned by packages/desktop/rust-toolchain.toml)"
+export RUSTUP_HOME=/build/rustup CARGO_HOME=/build/cargo
+curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+source /build/cargo/env
+cd "${SRC}/packages/desktop"
+rustup toolchain install
+rustup target add wasm32-unknown-unknown
+WASM_BINDGEN_VERSION=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+echo "==> Installing wasm-bindgen-cli ${WASM_BINDGEN_VERSION}"
+cargo install wasm-bindgen-cli --version "${WASM_BINDGEN_VERSION}" --locked
+
+echo "==> Building Rune Web UI (embedded into the binary; fast profile: thin LTO, no wasm-opt)"
+OPENCODE_WEB_FAST=1 CARGO_INCREMENTAL=0 pwsh scripts/web.ps1 -NoServe -Out /build/web
+[[ -f /build/web/app_bg.wasm ]] || { echo "ERROR: web bundle missing" >&2; exit 1; }
+export OPENCODE_WEB_DIR=/build/web
+cd "${SRC}"
 
 echo "==> Installing dependencies"
 cd "${SRC}"
