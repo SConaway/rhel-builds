@@ -52,3 +52,11 @@ for ASSET in app.js:100000 app_bg.wasm:1000000; do
     echo "${NAME}: ${RESULT}"
     [[ "${RESULT}" == "200 "* && "${RESULT#* }" -ge "${MIN}" ]] || { echo "ERROR: ${NAME} not served correctly" >&2; exit 1; }
 done
+
+# Locked-down build: remote access (tunnel, pairing) is patched out.
+echo "==> opencode2 service set remote true (must be refused)"
+if OUT=$(HOME=$(mktemp -d) "${BINARY}" service set remote true 2>&1); then
+    echo "ERROR: remote access could be enabled" >&2; echo "${OUT}" >&2; exit 1
+fi
+echo "${OUT}" | grep -q "Remote access is disabled in this build" || { echo "ERROR: unexpected refusal: ${OUT}" >&2; exit 1; }
+echo "${OUT}"
