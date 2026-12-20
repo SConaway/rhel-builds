@@ -42,6 +42,46 @@ UPDATER="${SRC}/packages/cli/src/services/updater.ts"
 sed -i 's/if (OPENCODE_LOCAL || \["1", "true"\]\.includes(process\.env\.OPENCODE_DISABLE_AUTOUPDATE?\.toLowerCase() ?? ""))/if (true)/' "${UPDATER}"
 grep -n "if (true) {" "${UPDATER}" || { echo "ERROR: updater patch did not apply" >&2; exit 1; }
 
+echo "==> Patching out remote access (tunnel, pairing, non-loopback peers)"
+# 1. The tunnel module becomes an inert stub, so nothing ever opens a public tunnel.
+cat > "${SRC}/packages/cli/src/services/remote-tunnel.ts" <<'TS'
+export * as RemoteTunnel from "./remote-tunnel"
+
+import { Effect } from "effect"
+
+const message = "Remote access is disabled in this build"
+
+export const run = (_input: {
+  readonly route: string
+  readonly target: string
+  readonly onURL: (url: string | undefined) => void
+}) => Effect.logError(message)
+
+export const ensure = () => Effect.fail(new Error(message))
+
+export const hostname = (_route: string) => Effect.succeed<string | undefined>(undefined)
+TS
+# 2. The server's remote-access policy always denies: pairing, paired devices and
+#    requests from other machines get a 403, and the tunnel is never started.
+REMOTE_ACCESS="${SRC}/packages/server/src/remote-access.ts"
+sed -i 's/Effect\.map((policy) => (policy?\.effect === "deny" ? `\${policy\.message}: remote access is turned off` : undefined)),/Effect.map(() => "Remote access is disabled in this build"),/' "${REMOTE_ACCESS}"
+grep -n 'Remote access is disabled in this build' "${REMOTE_ACCESS}" || { echo "ERROR: remote-access patch did not apply" >&2; exit 1; }
+# 3. The CLI refuses to enable remote access, even before a service is running.
+SERVICE_CONFIG="${SRC}/packages/cli/src/services/service-config.ts"
+sed -i 's/^  if (target === undefined) return$/  return yield* Effect.fail(new Error("Remote access is disabled in this build"))/' "${SERVICE_CONFIG}"
+grep -n 'return yield\* Effect.fail(new Error("Remote access is disabled in this build"))' "${SERVICE_CONFIG}" || { echo "ERROR: service-config patch did not apply" >&2; exit 1; }
+
+echo "==> Patching out built-in providers (only user-configured OpenAI-compatible providers remain)"
+# 1. No provider plugins: Anthropic/OpenAI/Bedrock/Azure/Vertex/Copilot/GitLab/OpenRouter/opencode free tier,
+#    local-host discovery (Ollama, LM Studio, vLLM, LiteLLM, ...) and the like are never registered.
+PROVIDER_PLUGINS="${SRC}/packages/core/src/plugin/provider.ts"
+sed -i 's/^export const ProviderPlugins: PluginInternal\.InternalPlugin\[\] = \[$/export const ProviderPlugins: PluginInternal.InternalPlugin[] = [] as PluginInternal.InternalPlugin[]\nconst _unusedProviderPlugins: PluginInternal.InternalPlugin[] = [/' "${PROVIDER_PLUGINS}"
+grep -n '^export const ProviderPlugins.* = \[\] as' "${PROVIDER_PLUGINS}" || { echo "ERROR: provider plugin patch did not apply" >&2; exit 1; }
+# 2. The models.dev catalog (the other source of built-in providers) is dropped. It is still fetched.
+MODELS_DEV_PLUGIN="${SRC}/packages/core/src/plugin/models-dev.ts"
+sed -i 's/^  const result = data$/  const result = ([] as typeof data)/' "${MODELS_DEV_PLUGIN}"
+grep -n '^  const result = (\[\] as typeof data)$' "${MODELS_DEV_PLUGIN}" || { echo "ERROR: models.dev catalog patch did not apply" >&2; exit 1; }
+
 echo "==> Installing PowerShell v${PWSH_VERSION} (drives the Rune Web build)"
 mkdir -p /build/pwsh
 curl -fL "${PWSH_URL}" -o /build/pwsh/pwsh.tar.gz
