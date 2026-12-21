@@ -42,7 +42,7 @@ UPDATER="${SRC}/packages/cli/src/services/updater.ts"
 sed -i 's/if (OPENCODE_LOCAL || \["1", "true"\]\.includes(process\.env\.OPENCODE_DISABLE_AUTOUPDATE?\.toLowerCase() ?? ""))/if (true)/' "${UPDATER}"
 grep -n "if (true) {" "${UPDATER}" || { echo "ERROR: updater patch did not apply" >&2; exit 1; }
 
-echo "==> Patching out remote access (tunnel, pairing, non-loopback peers)"
+echo "==> Patching out remote access (tunnel, CLI enabling); the server still accepts non-loopback peers"
 # 1. The tunnel module becomes an inert stub, so nothing ever opens a public tunnel.
 cat > "${SRC}/packages/cli/src/services/remote-tunnel.ts" <<'TS'
 export * as RemoteTunnel from "./remote-tunnel"
@@ -61,12 +61,7 @@ export const ensure = () => Effect.fail(new Error(message))
 
 export const hostname = (_route: string) => Effect.succeed<string | undefined>(undefined)
 TS
-# 2. The server's remote-access policy always denies: pairing, paired devices and
-#    requests from other machines get a 403, and the tunnel is never started.
-REMOTE_ACCESS="${SRC}/packages/server/src/remote-access.ts"
-sed -i 's/Effect\.map((policy) => (policy?\.effect === "deny" ? `\${policy\.message}: remote access is turned off` : undefined)),/Effect.map(() => "Remote access is disabled in this build"),/' "${REMOTE_ACCESS}"
-grep -n 'Remote access is disabled in this build' "${REMOTE_ACCESS}" || { echo "ERROR: remote-access patch did not apply" >&2; exit 1; }
-# 3. The CLI refuses to enable remote access, even before a service is running.
+# 2. The CLI refuses to enable remote access, even before a service is running.
 SERVICE_CONFIG="${SRC}/packages/cli/src/services/service-config.ts"
 sed -i 's/^  if (target === undefined) return$/  return yield* Effect.fail(new Error("Remote access is disabled in this build"))/' "${SERVICE_CONFIG}"
 grep -n 'return yield\* Effect.fail(new Error("Remote access is disabled in this build"))' "${SERVICE_CONFIG}" || { echo "ERROR: service-config patch did not apply" >&2; exit 1; }
