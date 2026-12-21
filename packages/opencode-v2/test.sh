@@ -60,3 +60,28 @@ if OUT=$(HOME=$(mktemp -d) "${BINARY}" service set remote true 2>&1); then
 fi
 echo "${OUT}" | grep -q "Remote access is disabled in this build" || { echo "ERROR: unexpected refusal: ${OUT}" >&2; exit 1; }
 echo "${OUT}"
+
+# serve must stay usable from non-loopback peers (e.g. --hostname 0.0.0.0 reached by LAN IP).
+# Only the tunnel and the CLI switches are patched out, not the server's network access.
+echo "==> opencode2 serve --hostname 0.0.0.0 (API reachable via a non-loopback address)"
+LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+if [[ -z "${LAN_IP}" ]]; then
+    echo "SKIP: no non-loopback address in this environment"
+else
+    LOG2=$(mktemp)
+    "${BINARY}" serve --hostname 0.0.0.0 --port 0 >"${LOG2}" 2>&1 &
+    SERVER2_PID=$!
+    trap 'kill "${SERVER_PID}" "${SERVER2_PID}" 2>/dev/null || true' EXIT
+    URL2=""
+    for _ in $(seq 60); do
+        URL2=$(sed -n 's/^server listening on \(http:\/\/[^ ]*\)$/\1/p' "${LOG2}" | head -1)
+        [[ -n "${URL2}" ]] && break
+        sleep 0.5
+    done
+    [[ -n "${URL2}" ]] || { echo "ERROR: 0.0.0.0 server did not come up" >&2; cat "${LOG2}" >&2; exit 1; }
+    PORT2=${URL2##*:}
+    PW2=$(sed -n 's/^server password //p' "${LOG2}")
+    CODE=$(curl -s -o /tmp/opencode-info.json -w '%{http_code}' -u "opencode:${PW2}" "http://${LAN_IP}:${PORT2}/api/info")
+    echo "GET http://${LAN_IP}:${PORT2}/api/info -> ${CODE}"
+    [[ "${CODE}" == "200" ]] || { echo "ERROR: non-loopback API request failed" >&2; cat /tmp/opencode-info.json >&2; exit 1; }
+fi
