@@ -3,7 +3,7 @@
 # Called by the top-level build.sh. Writes artifacts to /build/output.
 set -euo pipefail
 
-VERSION="0.5.32"
+VERSION="0.6.0"
 NAME="rio"
 SOURCE_URL="https://github.com/raphamorim/rio/archive/refs/tags/v${VERSION}.tar.gz"
 # Build-time only: compiles Rio's Vulkan shaders. EL8 does not package it.
